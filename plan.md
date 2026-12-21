@@ -1,22 +1,30 @@
+
 Database needs {
     profile {
         id
         Username unique
+        password
         desc
         super optional: profile background pic
         Profile pic?
-        conversations
+        chatprofiles
         messages
         last request to server: timestamp
     }
+    
     conversation {
         id
-        main profile
-        profile b
-        optional more profiles?
+        chatProfiles
         messages
-        last accesed: timestamp
-        unread {
+       
+       
+    }
+    <!-- ChatProffiles being by user will allow me to have an easier time making an unread count. -->
+    chatProfile {
+        profile
+        conversations
+         last accesed: timestamp
+          unread {
             count of messages that have been sent since last access.
             if more than 50 unread, just put 50+?
         }
@@ -24,7 +32,6 @@ Database needs {
     messages {
         id
         from: user,
-        to: user,
         conversation
         text content
         timestamp
@@ -36,8 +43,8 @@ Routes {
         post login 
         post create account
     }
-    home/:id {
-        get list of conversations involving user
+    home (id through jwt) {
+        get list of conversations by user
         get conversation and messages,
         post conversation:otherUserId
         /:conversation {
@@ -50,7 +57,7 @@ Routes {
         }
     }
     users {
-        get user
+        get user by username
         update user
         get users online
 
