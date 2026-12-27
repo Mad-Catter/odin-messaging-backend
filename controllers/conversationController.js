@@ -121,4 +121,67 @@ const getList = async (req, res) => {
 	res.status(200).json({ participantList: list });
 };
 
-module.exports = { postConversation, postMessage, getConversation, getList };
+const deleteMessage = async (req, res) => {
+	const { messageId } = req.params;
+	try {
+		const message = await prisma.message.findFirst({
+			where: {
+				id: Number(messageId),
+			},
+		});
+		if (!message) {
+			return res.status(404).json({ message: 'Could not find message.' });
+		}
+		if (message.profileId !== req.user.id) {
+			return res.status(401).json({ message: 'Request is not from message author.' });
+		}
+		await prisma.message.delete({
+			where: {
+				id: Number(messageId),
+			},
+		});
+		return res.status(200).json({ message: 'Successfully deleted message.' });
+	} catch (error) {
+		console.error(error);
+		res.status(500).json({ message: 'An error occured when deleting this message.' });
+	}
+};
+
+const deleteConversation = async (req, res) => {
+	const { conversationId } = req.params;
+	try {
+		const conversation = await prisma.conversation.findFirst({
+			where: {
+				id: Number(conversationId),
+			},
+			include: {
+				chatParticipants: true,
+			},
+		});
+		const chatParticipant = conversation.chatParticipants.find(
+			(participant) => participant.profileId === Number(req.user.id),
+		);
+		if (!chatParticipant) {
+			return res.status(401).json({ message: 'User not a part of this conversation.' });
+		}
+		if (conversation.chatParticipants.length === 1) {
+			await prisma.conversation.delete({
+				where: {
+					id: Number(conversationId),
+				},
+			});
+		} else {
+			await prisma.chatParticipant.delete({
+				where: {
+					id: chatParticipant.id,
+				},
+			});
+		}
+		return res.status(200).json({ message: 'Removed from conversation' });
+	} catch (error) {
+		console.error(error);
+		res.status(500).json({ message: 'An error occured.' });
+	}
+};
+
+module.exports = { postConversation, postMessage, getConversation, getList, deleteConversation, deleteMessage };

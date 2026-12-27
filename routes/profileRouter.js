@@ -10,7 +10,7 @@ profileRouter.post('/', profileController.postProfile);
 profileRouter.use(verifyUser);
 profileRouter.get('/online', profileController.getOnline);
 profileRouter.put('/', profileController.putProfile);
-
 profileRouter.get('/:profileId', profileController.getProfile);
+profileRouter.delete('/', profileController.deleteProfile);
 
 module.exports = profileRouter;

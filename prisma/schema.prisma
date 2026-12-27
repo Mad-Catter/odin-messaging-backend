@@ -44,7 +44,7 @@ model Message {
   content        String
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   conversationId Int
-  profile        Profile?     @relation(fields: [profileId], references: [id], onDelete: Cascade)
+  profile        Profile?     @relation(fields: [profileId], references: [id], onDelete: SetNull)
   profileId      Int?
   timestamp      DateTime     @default(now())
 }

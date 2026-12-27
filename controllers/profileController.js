@@ -65,7 +65,6 @@ const getProfile = async (req, res) => {
 		delete profile.password;
 		res.status(200).json({ profile });
 	} catch (error) {
-		console.error(error);
 		res.status(404).json({ message: 'Could not find profile' });
 	}
 };
@@ -106,4 +105,18 @@ const putProfile = [
 	},
 ];
 
-module.exports = { postProfile, getProfile, getOnline, putProfile };
+const deleteProfile = async (req, res) => {
+	try {
+		await prisma.profile.delete({
+			where: {
+				id: Number(req.user.id),
+			},
+		});
+		res.status(200).json({ message: 'Profile deleted.' });
+	} catch (error) {
+		console.error(error);
+		res.status(400).json({ message: 'Could not delete profile' });
+	}
+};
+
+module.exports = { postProfile, getProfile, getOnline, putProfile, deleteProfile };

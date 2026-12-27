@@ -67,6 +67,8 @@ Routes {
 Potentially more {
     delete users,
     messages,
+    Chat participants,
+    Default user for deleted chat messages.
     Deleting a profile shouldnt delete group conversations but simply remove them from the group
 
 }

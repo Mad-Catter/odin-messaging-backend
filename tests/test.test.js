@@ -279,6 +279,36 @@ describe('Main app test', () => {
 					}
 				}
 			});
+			test('Deleting a message works properly, and does not allow non authors to delete a message', async () => {
+				await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ content: `I was written by profile1!` });
+				await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile2Token}`)
+					.send({ content: `I was written by profile 2!` });
+				const response = await request(app)
+					.get(`/conversation/${conversation.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`);
+				const messageByP1 = response.body.chatParticipant.conversation.messages[1];
+				const messageByP2 = response.body.chatParticipant.conversation.messages[0];
+				const response2 = await request(app)
+					.delete(`/conversation/${conversation.id}/${messageByP1.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`);
+				expect(response2.status).toBe(200);
+				const response3 = await request(app)
+					.delete(`/conversation/${conversation.id}/${messageByP2.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`);
+				expect(response3.status).toBe(401);
+			});
 		});
 
 		describe('chatParticipant tests', () => {
@@ -389,6 +419,30 @@ describe('Main app test', () => {
 				// There is one conversation already in the before each
 				expect(response.body.participantList.length).toBe(4);
 			});
+			test('Chat participant gets deleted properly and if all char participants are deleted, the conversation deletes itself', async () => {
+				const response = await request(app)
+					.delete(`/conversation/${conversation.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`);
+				expect(response.status).toBe(200);
+				const response2 = await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ content: `I shouldnt be posted!` });
+				expect(response2.status).toBe(401);
+				await request(app)
+					.delete(`/conversation/${conversation.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile2Token}`);
+				await request(app)
+					.delete(`/conversation/${conversation.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile3Token}`);
+				const conversationCheck = await prisma.conversation.findFirst({ where: { id: Number(conversation.id) } });
+				expect(conversationCheck).toBe(null);
+			});
 		});
 	});
 	describe('Profile retrival and updating tests', () => {
@@ -432,6 +486,27 @@ describe('Main app test', () => {
 			expect(response.status).toBe(200);
 			expect(response.body.profile.desc).toBe('This is a short description of my own profile!');
 			expect(response.body.profile.password).toBe(undefined);
+		});
+		test('Profile gets deleted properly and token no longer works once deleted', async () => {
+			const response = await request(app)
+				.delete('/profile')
+				.type('form')
+				.set('accept', 'application/json')
+				.set('Authorization', `Bearer ${profile1Token}`);
+			expect(response.status).toBe(200);
+			const response2 = await request(app)
+				.get('/profile/online')
+				.type('form')
+				.set('accept', 'application/json')
+				.set('Authorization', `Bearer ${profile1Token}`);
+			expect(response2.status).toBe(400);
+			expect(response2.body.message).toBe('Could not verify user.');
+			const response3 = await request(app)
+				.get(`/profile/${profile1.id}`)
+				.type('form')
+				.set('accept', 'application/json')
+				.set('Authorization', `Bearer ${profile2Token}`);
+			expect(response3.status).toBe(404);
 		});
 	});
 });
