@@ -24,7 +24,7 @@ beforeEach(async () => {
 	await prisma.$transaction([prisma.chatParticipant.deleteMany()]);
 });
 
-describe('profile tests', () => {
+describe('profile creation and session tests', () => {
 	test('Account creation returns a jwt', async () => {
 		const response = await request(app).post('/profile').type('form').send({
 			username: 'TestingUsername',
@@ -100,10 +100,13 @@ describe('profile tests', () => {
 		});
 	});
 });
-describe('chat participants, messages, and conversation tests', () => {
+describe('Main app test', () => {
 	let profile1Token;
 	let profile2Token;
 	let profile3Token;
+	let profile1;
+	let profile2;
+	let profile3;
 	beforeEach(async () => {
 		const response = await request(app).post('/profile').type('form').send({
 			username: 'TestingUsername',
@@ -111,23 +114,24 @@ describe('chat participants, messages, and conversation tests', () => {
 			confirmPassword: 'TestingPassword',
 		});
 		profile1Token = response.body.token;
+		profile1 = jwt.verify(profile1Token, process.env.JWT_SECRET);
 		const response2 = await request(app).post('/profile').type('form').send({
 			username: 'TestingSecondUsername',
 			password: 'TestingPassword',
 			confirmPassword: 'TestingPassword',
 		});
 		profile2Token = response2.body.token;
+		profile2 = jwt.verify(profile2Token, process.env.JWT_SECRET);
 		const response3 = await request(app).post('/profile').type('form').send({
 			username: 'TestingThirdUsername',
 			password: 'TestingPassword',
 			confirmPassword: 'TestingPassword',
 		});
 		profile3Token = response3.body.token;
+		profile3 = jwt.verify(profile3Token, process.env.JWT_SECRET);
 	});
 	describe('conversation tests', () => {
 		test('creating a conversation with one person creates two chat participants tied to active profiles', async () => {
-			const profile2 = jwt.verify(profile2Token, process.env.JWT_SECRET);
-			const profile1 = jwt.verify(profile1Token, process.env.JWT_SECRET);
 			const id = profile2.id;
 			const response = await request(app)
 				.post('/conversation')
@@ -150,10 +154,6 @@ describe('chat participants, messages, and conversation tests', () => {
 			).toBe(true);
 		});
 		test('creating a conversation with two other people creates three chat participants tied to active profiles', async () => {
-			const profile1 = jwt.verify(profile1Token, process.env.JWT_SECRET);
-			const profile2 = jwt.verify(profile2Token, process.env.JWT_SECRET);
-			const profile3 = jwt.verify(profile3Token, process.env.JWT_SECRET);
-
 			const response = await request(app)
 				.post('/conversation')
 				.set('Content-type', 'application/json')
@@ -193,8 +193,6 @@ describe('chat participants, messages, and conversation tests', () => {
 	});
 	describe('verify user tests', () => {
 		test('Attempting a conversation without attatching a token returns 400', async () => {
-			const profile2 = jwt.verify(profile2Token, process.env.JWT_SECRET);
-
 			const response = await request(app)
 				.post('/conversation')
 				.set('Content-type', 'application/json')
@@ -204,8 +202,6 @@ describe('chat participants, messages, and conversation tests', () => {
 			expect(response.status).toBe(400);
 		});
 		test('Last online updates each request', async () => {
-			const profile2 = jwt.verify(profile2Token, process.env.JWT_SECRET);
-			const profile1Before = jwt.verify(profile1Token, process.env.JWT_SECRET);
 			await request(app)
 				.post('/conversation')
 				.set('Content-type', 'application/json')
@@ -215,19 +211,16 @@ describe('chat participants, messages, and conversation tests', () => {
 
 			const profile1After = await prisma.profile.findFirst({
 				where: {
-					id: profile1Before.id,
+					id: profile1.id,
 				},
 			});
-			expect(profile1After.lastOnline.getTime()).toBeGreaterThan(new Date(profile1Before.lastOnline).getTime());
+			expect(profile1After.lastOnline.getTime()).toBeGreaterThan(new Date(profile1.lastOnline).getTime());
 		});
 	});
 
-	describe('messaging tests', () => {
+	describe('messaging tests and chat participant tests', () => {
 		let conversation;
 		beforeEach(async () => {
-			const profile2 = jwt.verify(profile2Token, process.env.JWT_SECRET);
-			const profile3 = jwt.verify(profile3Token, process.env.JWT_SECRET);
-
 			const response = await request(app)
 				.post('/conversation')
 				.set('Content-type', 'application/json')
@@ -236,55 +229,209 @@ describe('chat participants, messages, and conversation tests', () => {
 				.send({ recipients: [profile2.id, profile3.id] });
 			conversation = response.body.conversation;
 		});
-		test('Sending a message to a conversation you are in returns a 200', async () => {
-			const response = await request(app)
-				.post(`/conversation/${conversation.id}/`)
-				.set('Content-type', 'application/json')
-				.set('accept', 'application/json')
-				.set('Authorization', `Bearer ${profile1Token}`)
-				.send({ message: `Hello I'm a message!` });
-			expect(response.status).toBe(200);
-		});
-		test('Sending a message to a conversation you are not a participant in returns a 401', async () => {
-			const userResponse = await request(app).post('/profile').type('form').send({
-				username: 'TestingFourthUsername',
-				password: 'TestingPassword',
-				confirmPassword: 'TestingPassword',
+		describe('messaging tests', () => {
+			test('Sending a message to a conversation you are in returns a 200', async () => {
+				const response = await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ content: `Hello I'm a message!` });
+				expect(response.status).toBe(200);
 			});
-			const token = userResponse.body.token;
-			const response = await request(app)
-				.post(`/conversation/${conversation.id}/`)
-				.set('Content-type', 'application/json')
-				.set('accept', 'application/json')
-				.set('Authorization', `Bearer ${token}`)
-				.send({ message: `Hello I'm a message!` });
+			test('Sending a message to a conversation you are not a participant in returns a 401', async () => {
+				const userResponse = await request(app).post('/profile').type('form').send({
+					username: 'TestingFourthUsername',
+					password: 'TestingPassword',
+					confirmPassword: 'TestingPassword',
+				});
+				const token = userResponse.body.token;
+				const response = await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${token}`)
+					.send({ content: `Hello I'm a message!` });
 
-			expect(response.status).toBe(401);
-		});
-		test('Sending a message to a conversation you are in updates the particpants read status', async () => {
-			await request(app)
-				.post(`/conversation/${conversation.id}/`)
-				.set('Content-type', 'application/json')
-				.set('accept', 'application/json')
-				.set('Authorization', `Bearer ${profile1Token}`)
-				.send({ message: `Hello I'm a message!` });
-
-			const participants = await prisma.conversation.findFirst({
-				where: {
-					id: conversation.id,
-				},
-				include: {
-					chatParticipants: true,
-				},
+				expect(response.status).toBe(401);
 			});
-			const sender = jwt.verify(profile1Token, process.env.JWT_SECRET);
-			for (const participant of participants.chatParticipants) {
-				if (participant.profileId === sender.id) {
-					expect(participant.unread).toBe(0);
-				} else {
-					expect(participant.unread).toBe(1);
+			test('Sending a message to a conversation you are in updates the particpants read status', async () => {
+				await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ content: `Hello I'm a message!` });
+
+				const participants = await prisma.conversation.findFirst({
+					where: {
+						id: conversation.id,
+					},
+					include: {
+						chatParticipants: true,
+					},
+				});
+				for (const participant of participants.chatParticipants) {
+					if (participant.profileId === profile1.id) {
+						expect(participant.unread).toBe(0);
+					} else {
+						expect(participant.unread).toBe(1);
+					}
 				}
-			}
+			});
+		});
+
+		describe('chatParticipant tests', () => {
+			test('Messages are successfully retrieved through a chat participant', async () => {
+				await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ content: `Hello I'm a message!` });
+				const response = await request(app)
+					.get(`/conversation/${conversation.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`);
+				expect(response.status).toBe(200);
+				expect(response.body.chatParticipant.conversation.messages[0].content).toBe("Hello I'm a message!");
+			});
+			test('Unread messages are properly updated upon retrival of chat participant', async () => {
+				await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ content: `Hello I'm a message!` });
+				await request(app)
+					.post(`/conversation/${conversation.id}/`)
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ content: `Hello I'm a another message!` });
+
+				const beforeGetParticipant = await prisma.chatParticipant.findFirst({
+					where: {
+						AND: [
+							{ profileId: profile2.id },
+							{
+								conversation: {
+									id: Number(conversation.id),
+								},
+							},
+						],
+					},
+				});
+				expect(beforeGetParticipant.unread).toBe(2);
+				const response = await request(app)
+					.get(`/conversation/${conversation.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile2Token}`);
+				const afterGetParticipant = await prisma.chatParticipant.findFirst({
+					where: {
+						AND: [
+							{ profileId: profile2.id },
+							{
+								conversation: {
+									id: Number(conversation.id),
+								},
+							},
+						],
+					},
+				});
+				expect(afterGetParticipant.unread).toBe(0);
+			});
+			test('Chat participant takes the correct amount of messages on first and second retrivals', async () => {
+				const messages = [];
+				for (let i = 0; i < 55; i++) {
+					messages.push({ conversationId: conversation.id, profileId: profile1.id, content: `I'm message ${i}` });
+				}
+				await prisma.message.createMany({
+					data: messages,
+				});
+				const response = await request(app)
+					.get(`/conversation/${conversation.id}`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile2Token}`);
+				expect(response.status).toBe(200);
+				expect(response.body.chatParticipant.conversation.messages.length).toBe(50);
+				const response2 = await request(app)
+					.get(`/conversation/${conversation.id}?skip=1`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile2Token}`);
+				expect(response2.status).toBe(200);
+				expect(response2.body.chatParticipant.conversation.messages.length).toBe(5);
+			});
+			test('List of chat particpants retrieves successfully', async () => {
+				await request(app)
+					.post('/conversation')
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ recipients: [profile2.id, profile3.id] });
+				await request(app)
+					.post('/conversation')
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ recipients: [profile2.id] });
+				await request(app)
+					.post('/conversation')
+					.set('Content-type', 'application/json')
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`)
+					.send({ recipients: [profile3.id] });
+				const response = await request(app)
+					.get(`/conversation/list`)
+					.set('accept', 'application/json')
+					.set('Authorization', `Bearer ${profile1Token}`);
+				expect(response.status).toBe(200);
+				// There is one conversation already in the before each
+				expect(response.body.participantList.length).toBe(4);
+			});
+		});
+	});
+	describe('Profile retrival and updating tests', () => {
+		test('Single user profile retrieved', async () => {
+			const response = await request(app)
+				.get(`/profile/${profile1.id}`)
+				.set('accept', 'application/json')
+				.set('Authorization', `Bearer ${profile1Token}`);
+			expect(response.status).toBe(200);
+			expect(response.body.profile.id).toBe(profile1.id);
+			expect(response.body.profile.password).toBe(undefined);
+		});
+		test('Online status retrieves 2 profiles when one profiles last online is set 20 minutes ago', async () => {
+			await prisma.profile.update({
+				where: {
+					id: profile3.id,
+				},
+				data: {
+					lastOnline: new Date(Date.now() - 20 * 60 * 1000),
+				},
+			});
+			const response = await request(app)
+				.get(`/profile/online`)
+				.set('accept', 'application/json')
+				.set('Authorization', `Bearer ${profile1Token}`);
+			expect(response.status).toBe(200);
+			expect(response.body.onlineList.length).toBe(2);
+			expect(response.body.onlineList.some((profile) => profile.id === profile3.id)).toBe(false);
+		});
+		test('Profile description updates properly', async () => {
+			// Currently only description can be updated.  But if profile pictures get added, that should also be updateable.
+			const response = await request(app)
+				.put('/profile')
+				.type('form')
+				.set('accept', 'application/json')
+				.set('Authorization', `Bearer ${profile1Token}`)
+				.send({
+					desc: 'This is a short description of my own profile!',
+				});
+
+			expect(response.status).toBe(200);
+			expect(response.body.profile.desc).toBe('This is a short description of my own profile!');
+			expect(response.body.profile.password).toBe(undefined);
 		});
 	});
 });

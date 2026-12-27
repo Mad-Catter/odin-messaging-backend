@@ -1,0 +1,2 @@
+-- AlterTable
+ALTER TABLE "chatParticipant" ADD COLUMN     "lastMessaged" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP;

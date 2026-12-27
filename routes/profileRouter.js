@@ -8,5 +8,9 @@ profileRouter.post('/', profileController.postProfile);
 
 // Verify user is placed here so someone without an account can still post to make a new profile, but everything after this point we want them to be verified.
 profileRouter.use(verifyUser);
+profileRouter.get('/online', profileController.getOnline);
+profileRouter.put('/', profileController.putProfile);
+
+profileRouter.get('/:profileId', profileController.getProfile);
 
 module.exports = profileRouter;

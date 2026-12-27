@@ -62,9 +62,17 @@ Routes {
         get users online
 
     }
+    online status currently includes the current user.  This may need to be changed
 }
+Potentially more {
+    delete users,
+    messages,
+    Deleting a profile shouldnt delete group conversations but simply remove them from the group
 
+}
 frontend needs {
     if user scrolls up adding old messages on top of messages already loaded but also being able to add new messages to bottom of screen.
     maybe refreshing requests every 10 or so minutes?
+
+    Skip was added to get all conversations, so infinite scrolling will need to be implemented or the skip removed
 }

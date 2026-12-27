@@ -29,6 +29,7 @@ model chatParticipant {
   conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   profile        Profile      @relation(fields: [profileId], references: [id], onDelete: Cascade)
   lastAccessed   DateTime     @default(now())
+  lastMessaged   DateTime     @default(now())
   unread         Int          @default(0)
 }
 

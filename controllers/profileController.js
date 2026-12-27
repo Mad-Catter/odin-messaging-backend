@@ -33,7 +33,9 @@ const postProfile = [
 			}
 
 			const { username, password } = matchedData(req);
-			const hashedPassword = await bcrypt.hash(password, 10);
+			// The tests create a large amount of temporary accounts and this hashing step takes awhile.
+			const hashAmount = process.env.NODE_ENV !== 'test' ? 10 : 2;
+			const hashedPassword = await bcrypt.hash(password, hashAmount);
 			const newProfile = await prisma.profile.create({
 				data: {
 					username,
@@ -52,4 +54,56 @@ const postProfile = [
 	},
 ];
 
-module.exports = { postProfile };
+const getProfile = async (req, res) => {
+	const { profileId } = req.params;
+	try {
+		const profile = await prisma.profile.findFirst({
+			where: {
+				id: Number(profileId),
+			},
+		});
+		delete profile.password;
+		res.status(200).json({ profile });
+	} catch (error) {
+		console.error(error);
+		res.status(404).json({ message: 'Could not find profile' });
+	}
+};
+const getOnline = async (req, res) => {
+	// We are considering online status to be anyone active within the last 10 minutes
+	const onlineList = await prisma.profile.findMany({
+		where: {
+			lastOnline: {
+				gte: new Date(Date.now() - 10 * 60 * 1000),
+			},
+		},
+		select: {
+			id: true,
+			username: true,
+		},
+	});
+	res.status(200).json({ onlineList });
+};
+
+const putProfile = [
+	[body('desc').trim().isLength({ max: 300 }).optional()],
+	async (req, res) => {
+		const errors = validationResult(req);
+		if (!errors.isEmpty()) {
+			return res.status(400).json({ message: 'Could not update profile', errors });
+		}
+		const { desc } = matchedData(req);
+		const profile = await prisma.profile.update({
+			where: {
+				id: req.user.id,
+			},
+			data: {
+				desc,
+			},
+		});
+		delete profile.password;
+		res.status(200).json({ profile });
+	},
+];
+
+module.exports = { postProfile, getProfile, getOnline, putProfile };

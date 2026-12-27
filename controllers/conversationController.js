@@ -68,4 +68,57 @@ const postMessage = [
 	},
 ];
 
-module.exports = { postConversation, postMessage };
+const getConversation = async (req, res) => {
+	const { conversationId } = req.params;
+	const skip = req.query.skip ? req.query.skip * 50 : 0;
+	try {
+		const chatParticipant = await prisma.chatParticipant.findFirst({
+			where: {
+				AND: [
+					{ profileId: req.user.id },
+					{
+						conversation: {
+							id: Number(conversationId),
+						},
+					},
+				],
+			},
+			include: {
+				conversation: {
+					include: {
+						messages: {
+							take: 50,
+							skip,
+							orderBy: { timestamp: 'desc' },
+						},
+					},
+				},
+			},
+		});
+		await prisma.chatParticipant.update({
+			where: { id: chatParticipant.id },
+			data: {
+				unread: 0,
+				lastAccessed: new Date(),
+			},
+		});
+		res.status(200).json({ chatParticipant });
+	} catch (error) {
+		console.error(error);
+		res.status(500).json({ message: 'Could not retrieve conversation' });
+	}
+};
+
+const getList = async (req, res) => {
+	const skip = req.query.skip ? req.query.skip * 50 : 0;
+
+	const list = await prisma.chatParticipant.findMany({
+		where: { profileId: req.user.id },
+		orderBy: { lastMessaged: 'desc' },
+		take: 50,
+		skip,
+	});
+	res.status(200).json({ participantList: list });
+};
+
+module.exports = { postConversation, postMessage, getConversation, getList };
