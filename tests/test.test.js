@@ -4,6 +4,8 @@ const prisma = require('../lib/prisma');
 const jwt = require('jsonwebtoken');
 const { jwtDecode } = require('jwt-decode');
 
+const path = require('path');
+const testImage = path.resolve(__dirname, './test-image.jpg');
 const verifyUser = require('../middlewares/verifyUser');
 const profileRouter = require('../routes/profileRouter');
 const sessionRouter = require('../routes/sessionRouter');
@@ -473,7 +475,6 @@ describe('Main app test', () => {
 			expect(response.body.onlineList.some((profile) => profile.id === profile3.id)).toBe(false);
 		});
 		test('Profile description updates properly', async () => {
-			// Currently only description can be updated.  But if profile pictures get added, that should also be updateable.
 			const response = await request(app)
 				.put('/profile')
 				.type('form')
@@ -486,6 +487,31 @@ describe('Main app test', () => {
 			expect(response.status).toBe(200);
 			expect(response.body.profile.desc).toBe('This is a short description of my own profile!');
 			expect(response.body.profile.password).toBe(undefined);
+		});
+		// This is skipped to avoid picture uploads using up the limits on the api credits.  The functions being tested need to be mocked to avoid this.
+		test.skip('Profile picture and background color updates properly', async () => {
+			const response = await request(app)
+				.put('/profile')
+				.type('form')
+				.set('accept', 'application/json')
+				.set('Authorization', `Bearer ${profile1Token}`)
+				.field('backgroundColor', 'hsl(50,50%,50%)')
+				.attach('avatar', testImage);
+
+			expect(response.status).toBe(200);
+			expect(response.body.profile.desc).toBe(null);
+			expect(response.body.profile.pictureURL).not.toBe(null);
+			expect(response.body.profile.backgroundColor).toBe('hsl(50,50%,50%)');
+
+			const response2 = await request(app)
+				.put('/profile')
+				.type('form')
+				.set('accept', 'application/json')
+				.set('Authorization', `Bearer ${profile1Token}`)
+				.send({
+					desc: 'This is a short description of my own profile!',
+				});
+			expect(response2.body.profile.pictureURL).toBe(response.body.profile.pictureURL);
 		});
 		test('Profile gets deleted properly and token no longer works once deleted', async () => {
 			const response = await request(app)

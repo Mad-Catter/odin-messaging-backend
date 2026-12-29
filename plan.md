@@ -65,12 +65,7 @@ Routes {
     online status currently includes the current user.  This may need to be changed
 }
 Potentially more {
-    delete users,
-    messages,
-    Chat participants,
-    Default user for deleted chat messages.
-    Deleting a profile shouldnt delete group conversations but simply remove them from the group
-
+    test if profile pictures get deleted alongside the profile
 }
 frontend needs {
     if user scrolls up adding old messages on top of messages already loaded but also being able to add new messages to bottom of screen.

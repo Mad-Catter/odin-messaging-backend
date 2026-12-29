@@ -20,6 +20,8 @@ model Profile {
   chatParticipants chatParticipant[]
   messages         Message[]
   lastOnline       DateTime          @default(now())
+  pictureURL       String?
+  backgroundColor  String?
 }
 
 model chatParticipant {
